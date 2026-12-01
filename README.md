@@ -21,7 +21,7 @@ Användaren kan även se information om bilden och den hittade platsen. Bilderna
 * **Java** – programmeringsspråk.
 * **Spring Boot** – backend och API.
 * **Thymeleaf** – webbgränssnitt.
-* **PostgreSQL** – databas för bilder och GPS-koordinater.
+* **PostgreSQL (PostGIS dependency)** – databas för bilder och GPS-koordinater.
 * **Amazon S3** – lagring av uppladdade bilder.
 * **Metadata API** – läsa bildmetadata och GPS-koordinater.
 * **Google Maps API** – visa kartor och geografiska positioner.
