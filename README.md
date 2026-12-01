@@ -9,7 +9,7 @@ Användaren kan även se information om bilden och den hittade platsen. Bilderna
 ## Funktioner
 
 * Ladda upp bilder.
-* Smart Search – försöka hitta var en bild togs.
+* Smart Search (Google Lens) – försöka hitta var en bild togs med hjälp av AI on metadata saknar.
 * Läsa EXIF-metadata från bilder.
 * Hämta GPS-koordinater automatiskt om de finns.
 * Visa bildens plats på Google Maps.
