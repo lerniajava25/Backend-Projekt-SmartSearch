@@ -1,14 +1,98 @@
 <!DOCTYPE html>
-<html xmlns:th="http://thymeleaf.org">
+<html lang="sv" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>SmartSearch</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Search - Ladda upp bild</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 2rem 1rem;
+            background: #f3f5f7;
+            color: #20252b;
+            font-family: Arial, sans-serif;
+        }
+
+        main {
+            max-width: 480px;
+            margin: 3rem auto;
+            padding: 2rem;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px #00000012;
+        }
+
+        h1 {
+            margin-top: 0;
+            color: #2457a7;
+        }
+
+        p {
+            line-height: 1.5;
+        }
+
+        label {
+            display: block;
+            margin: 1.5rem 0 0.5rem;
+            font-weight: bold;
+        }
+
+        input[type="file"] {
+            display: block;
+            width: 100%;
+            margin-bottom: 1rem;
+        }
+
+        button {
+            padding: 0.7rem 1rem;
+            border: 0;
+            border-radius: 6px;
+            background: #2457a7;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #19427f;
+        }
+
+        .message {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            border-radius: 6px;
+        }
+
+        .success {
+            background: #e7f5eb;
+            color: #205c31;
+        }
+
+        .error {
+            background: #fdeaea;
+            color: #8b2424;
+        }
+
+        @media (max-width: 480px) {
+            main {
+                margin: 1rem auto;
+                padding: 1.5rem;
+            }
+        }
+    </style>
 </head>
 <body>
-<h1 th:text="'Welcome to ' + ${appName}">Welcome</h1>
-<form action="/search" method="get">
-    <input type="text" name="query" placeholder="Search..." required>
-    <button type="submit">Search</button>
-</form>
+<main>
+    <h1>Smart Search</h1>
+    <h2>Ladda upp en bild</h2>
+    <p>Välj en JPEG-, PNG-, GIF- eller BMP-bild. Maxstorlek: 10 MB.</p>
+    <form action="/upload" method="post" enctype="multipart/form-data">
+        <label for="image">Bild</label>
+        <input id="image" type="file" name="image" accept="image/*" required>
+        <button type="submit">Ladda upp</button>
+    </form>
+    <p class="message success" role="status" th:if="${uploadSuccess}" th:text="${uploadSuccess}"></p>
+    <p class="message error" role="alert" th:if="${uploadError}" th:text="${uploadError}"></p>
+</main>
 </body>
 </html>
