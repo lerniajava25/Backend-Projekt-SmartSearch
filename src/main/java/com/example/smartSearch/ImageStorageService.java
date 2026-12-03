@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.UUID;
@@ -18,7 +19,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class ImageStorageService {
-    private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
     private static final long MAX_IMAGE_PIXELS = 40_000_000L;
 
     private final Path storageDirectory;
@@ -31,10 +31,6 @@ public class ImageStorageService {
         if (image.isEmpty()) {
             throw new IllegalArgumentException("Välj en bild att ladda upp.");
         }
-        if (image.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException("Bilden får vara högst 10 MB.");
-        }
-
         String extension = validateImage(image);
         Files.createDirectories(storageDirectory);
 
@@ -44,8 +40,14 @@ public class ImageStorageService {
             throw new IOException("Invalid upload destination");
         }
 
-        try (InputStream input = image.getInputStream()) {
-            Files.copy(input, destination);
+        Path temporaryFile = Files.createTempFile(storageDirectory, "upload-", ".tmp");
+        try {
+            try (InputStream input = image.getInputStream()) {
+                Files.copy(input, temporaryFile, StandardCopyOption.REPLACE_EXISTING);
+            }
+            Files.move(temporaryFile, destination);
+        } finally {
+            Files.deleteIfExists(temporaryFile);
         }
         return filename;
     }
