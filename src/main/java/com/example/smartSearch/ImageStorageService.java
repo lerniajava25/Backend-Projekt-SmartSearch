@@ -13,18 +13,54 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 @Service
 public class ImageStorageService {
     private static final long MAX_IMAGE_PIXELS = 40_000_000L;
 
     private final Path storageDirectory;
+    private final S3Client s3Client;
+    private final String bucketName;
+    private final boolean useS3;
 
-    public ImageStorageService(@Value("${smartsearch.upload.directory:uploads}") String storageDirectory) {
+    @Autowired
+    public ImageStorageService(
+            @Value("${smartsearch.upload.directory:uploads}") String storageDirectory,
+            ObjectProvider<S3Client> s3ClientProvider,
+            @Value("${smartsearch.upload.storage:s3}") String storageMode,
+            @Value("${smartsearch.upload.s3.bucket-name:a045f2}") String bucketName) {
+        this(storageDirectory, s3ClientProvider.getIfAvailable(), storageMode, bucketName);
+    }
+
+    ImageStorageService(String storageDirectory) {
+        this(storageDirectory, (S3Client) null, "local", "a045f2");
+    }
+
+    ImageStorageService(String storageDirectory, S3Client s3Client, String bucketName) {
+        this(storageDirectory, s3Client, "s3", bucketName);
+    }
+
+    private ImageStorageService(String storageDirectory, S3Client s3Client, String storageMode, String bucketName) {
         this.storageDirectory = Path.of(storageDirectory).toAbsolutePath().normalize();
+        if (!storageMode.equals("local") && !storageMode.equals("s3")) {
+            throw new IllegalArgumentException("Unsupported image storage mode: " + storageMode);
+        }
+        if (storageMode.equals("s3") && s3Client == null) {
+            throw new IllegalStateException("S3 storage is enabled but no S3 client is configured.");
+        }
+        this.s3Client = s3Client;
+        this.bucketName = bucketName;
+        this.useS3 = storageMode.equals("s3");
     }
 
     public String store(MultipartFile image) throws IOException {
@@ -32,9 +68,13 @@ public class ImageStorageService {
             throw new IllegalArgumentException("Välj en bild att ladda upp.");
         }
         String extension = validateImage(image);
-        Files.createDirectories(storageDirectory);
-
         String filename = UUID.randomUUID() + "." + extension;
+        if (useS3) {
+            storeInS3(image, filename, extension);
+            return filename;
+        }
+
+        Files.createDirectories(storageDirectory);
         Path destination = storageDirectory.resolve(filename).normalize();
         if (!destination.startsWith(storageDirectory)) {
             throw new IOException("Invalid upload destination");
@@ -50,6 +90,26 @@ public class ImageStorageService {
             Files.deleteIfExists(temporaryFile);
         }
         return filename;
+    }
+
+    private void storeInS3(MultipartFile image, String key, String extension) throws IOException {
+        String contentType = switch (extension) {
+            case "jpg" -> "image/jpeg";
+            case "png" -> "image/png";
+            case "gif" -> "image/gif";
+            case "bmp" -> "image/bmp";
+            default -> throw new IllegalStateException("Unexpected validated image extension");
+        };
+        PutObjectRequest request = PutObjectRequest.builder()
+                .bucket(bucketName)
+                .key(key)
+                .contentType(contentType)
+                .build();
+        try (InputStream input = image.getInputStream()) {
+            s3Client.putObject(request, RequestBody.fromInputStream(input, image.getSize()));
+        } catch (SdkException exception) {
+            throw new IOException("Could not store uploaded image in S3", exception);
+        }
     }
 
     private String validateImage(MultipartFile image) throws IOException {
