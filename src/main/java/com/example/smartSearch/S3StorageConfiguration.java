@@ -18,10 +18,10 @@ public class S3StorageConfiguration {
     @Bean
     @ConditionalOnProperty(name = "smartsearch.upload.storage", havingValue = "s3")
     S3Client s3Client(
-            @Value("${smartsearch.upload.s3.endpoint}") String endpoint,
-            @Value("${smartsearch.upload.s3.region}") String region,
-            @Value("${smartsearch.upload.s3.access-key}") String accessKey,
-            @Value("${smartsearch.upload.s3.secret-key}") String secretKey) {
+            @Value("${s3.endpoint}") String endpoint,
+            @Value("${s3.region}") String region,
+            @Value("${s3.access-key}") String accessKey,
+            @Value("${s3.secret-key}") String secretKey) {
         if (accessKey.isBlank() || secretKey.isBlank()) {
             throw new IllegalStateException(
                     "Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY to enable S3 image storage.");

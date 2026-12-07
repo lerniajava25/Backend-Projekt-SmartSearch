@@ -38,7 +38,7 @@ public class ImageStorageService {
             @Value("${smartsearch.upload.directory:uploads}") String storageDirectory,
             ObjectProvider<S3Client> s3ClientProvider,
             @Value("${smartsearch.upload.storage:s3}") String storageMode,
-            @Value("${smartsearch.upload.s3.bucket-name:a045f2}") String bucketName) {
+            @Value("${s3.bucket-name:a045f2}") String bucketName) {
         this(storageDirectory, s3ClientProvider.getIfAvailable(), storageMode, bucketName);
     }
 
