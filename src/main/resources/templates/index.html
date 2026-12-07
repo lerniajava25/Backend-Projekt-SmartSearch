@@ -93,6 +93,16 @@
     </form>
     <p class="message success" role="status" th:if="${uploadSuccess}" th:text="${uploadSuccess}"></p>
     <p class="message error" role="alert" th:if="${uploadError}" th:text="${uploadError}"></p>
+    <section th:if="${imageMetadata != null}" aria-live="polite">
+        <h2>EXIF-metadata</h2>
+        <p th:if="${#maps.isEmpty(imageMetadata)}">Ingen EXIF-metadata hittades i bilden.</p>
+        <dl th:if="${!#maps.isEmpty(imageMetadata)}">
+            <th:block th:each="entry : ${imageMetadata}">
+                <dt th:text="${entry.key}"></dt>
+                <dd th:text="${entry.value}"></dd>
+            </th:block>
+        </dl>
+    </section>
 </main>
 </body>
 </html>
