@@ -32,9 +32,9 @@ Användaren kan även se information om bilden och den hittade platsen. Bilderna
 ## Bildlagring med S3 Garage
 
 Som standard laddas bilder upp direkt till Garage via dess S3-kompatibla API. Ange S3-nycklarna som
-miljövariablerna `AWS_ACCESS_KEY_ID` och `AWS_SECRET_ACCESS_KEY`. Standardvärdena för endpoint, region och bucket är
-`https://s3.fungover.org`, `garage` och `a045f2`. De kan ändras med `S3_ENDPOINT`, `S3_REGION`
-och `S3_BUCKET_NAME`. Uppladdningen misslyckas tydligt om nycklar saknas; appen växlar inte tyst till lokal lagring.
+miljövariablerna `AWS_ACCESS_KEY_ID` och `AWS_SECRET_ACCESS_KEY`. Endpoint, region och bucket är
+`https://s3.fungover.org`, `garage` och `a045f2`, och anges direkt i `application.properties`.
+Uppladdningen misslyckas tydligt om nycklar saknas; appen växlar inte tyst till lokal lagring.
 S3-nycklarna ska inte checkas in i Git.
 
 I PowerShell startar du appen så här efter att du fått nycklarna:
