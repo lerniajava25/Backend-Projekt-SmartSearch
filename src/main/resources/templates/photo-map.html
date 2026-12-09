@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="sv" xmlns:th="http://thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Search - Bildens plats på kartan</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 2rem 1rem;
+            background: #f3f5f7;
+            color: #20252b;
+            font-family: Arial, sans-serif;
+        }
+
+        main {
+            max-width: 820px;
+            margin: 1.5rem auto;
+            padding: 2rem;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px #00000012;
+        }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        h1 {
+            margin: 0;
+            color: #2457a7;
+        }
+
+        .back-link {
+            text-decoration: none;
+            color: #2457a7;
+            font-weight: bold;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1.4fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        .photo-card img {
+            width: 100%;
+            border-radius: 8px;
+            border: 1px solid #dce2e8;
+            object-fit: cover;
+        }
+
+        .badge {
+            display: inline-block;
+            margin-top: 0.75rem;
+            padding: 0.35rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .badge-exif {
+            background: #e7f5eb;
+            color: #205c31;
+        }
+
+        .badge-missing {
+            background: #fff4e5;
+            color: #8a5300;
+        }
+
+        .coords-box {
+            margin-top: 0.75rem;
+            padding: 0.75rem;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            font-size: 0.9rem;
+        }
+
+        .map-frame {
+            width: 100%;
+            height: 380px;
+            border-radius: 8px;
+            border: 1px solid #dce2e8;
+            display: block;
+        }
+
+        .external-map-link {
+            display: inline-block;
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: #2457a7;
+            text-decoration: none;
+        }
+
+        .external-map-link:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 700px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <div class="header-row">
+        <h1>Bildens plats på kartan</h1>
+        <a class="back-link" href="/">&larr; Ladda upp en ny bild</a>
+    </div>
+
+    <div class="grid">
+        <div class="photo-card">
+            <img th:src="${photo.imageUrl}" alt="Uppladdad bild">
+            <div th:if="${photo.source == 'EXIF'}" class="badge badge-exif">
+                Plats hämtad från bildens EXIF-metadata
+            </div>
+            <div th:if="${photo.source == 'MISSING'}" class="badge badge-missing">
+                GPS-metadata saknas i bilden
+            </div>
+            <div th:if="${photo.hasCoordinates()}" class="coords-box">
+                <strong>Latitud:</strong> <span th:text="${photo.latitude}"></span><br>
+                <strong>Longitud:</strong> <span th:text="${photo.longitude}"></span>
+            </div>
+        </div>
+
+        <div>
+            <iframe class="map-frame" th:src="${photo.embedMapUrl}" title="Karta över bildens plats"></iframe>
+
+            <a class="external-map-link" target="_blank" rel="noopener" th:href="${photo.externalMapUrl}">
+                Öppna i fullskärm på OpenStreetMap &nearr;
+            </a>
+        </div>
+    </div>
+</main>
+</body>
+</html>
+
+

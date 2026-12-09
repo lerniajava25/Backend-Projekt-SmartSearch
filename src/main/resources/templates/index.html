@@ -102,6 +102,11 @@
                 <dd th:text="${entry.value}"></dd>
             </th:block>
         </dl>
+        <div th:if="${showMapButton}" style="margin-top: 1.5rem;">
+            <a href="/map" style="display: inline-block; padding: 0.7rem 1rem; border-radius: 6px; background: #205c31; color: white; text-decoration: none; font-weight: bold;">
+                Visa bildens plats på Google Maps &rarr;
+            </a>
+        </div>
     </section>
 </main>
 </body>

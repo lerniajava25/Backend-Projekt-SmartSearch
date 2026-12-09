@@ -1,0 +1,55 @@
+package com.example.smartSearch.controller;
+
+import java.io.IOException;
+
+import com.example.smartSearch.ImageStorageService;
+import com.example.smartSearch.dto.PhotoLocationDto;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Controller
+@RequestMapping("/map")
+public class MapLocationController {
+
+    public static final String SESSION_PHOTO_KEY = "currentPhotoLocation";
+
+    private final ImageStorageService imageStorageService;
+
+    public MapLocationController(ImageStorageService imageStorageService) {
+        this.imageStorageService = imageStorageService;
+    }
+
+    @GetMapping
+    public String showMap(HttpSession session, Model model, RedirectAttributes redirectAttributes) {
+        PhotoLocationDto photo = (PhotoLocationDto) session.getAttribute(SESSION_PHOTO_KEY);
+        if (photo == null) {
+            redirectAttributes.addFlashAttribute("uploadError", "Ladda upp en bild först för att se den på kartan.");
+            return "redirect:/";
+        }
+
+        model.addAttribute("photo", photo);
+        return "photo-map";
+    }
+
+    @GetMapping("/image/{filename}")
+    @ResponseBody
+    public ResponseEntity<byte[]> getImage(@PathVariable String filename) {
+        try {
+            byte[] imageBytes = imageStorageService.loadImageBytes(filename);
+            MediaType mediaType = filename.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+            return ResponseEntity.ok()
+                    .contentType(mediaType)
+                    .body(imageBytes);
+        } catch (IOException exception) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+}
