@@ -1,6 +1,7 @@
 package com.example.smartSearch.controller;
 
 import java.io.IOException;
+import java.util.Map;
 
 import com.example.smartSearch.ImageStorageService;
 import com.example.smartSearch.dto.PhotoLocationDto;
@@ -20,6 +21,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class MapLocationController {
 
     public static final String SESSION_PHOTO_KEY = "currentPhotoLocation";
+    public static final String SESSION_METADATA_KEY = "currentPhotoMetadata";
 
     private final ImageStorageService imageStorageService;
 
@@ -35,7 +37,9 @@ public class MapLocationController {
             return "redirect:/";
         }
 
+        Object metadata = session.getAttribute(SESSION_METADATA_KEY);
         model.addAttribute("photo", photo);
+        model.addAttribute("imageMetadata", metadata instanceof Map<?, ?> ? metadata : Map.of());
         return "photo-map";
     }
 

@@ -51,17 +51,17 @@ public class HomeController {
 
             PhotoLocationDto photoLocation = mapLocationService.buildFromMetadata(storedFilename, imageMetadata);
             session.setAttribute(MapLocationController.SESSION_PHOTO_KEY, photoLocation);
+            session.setAttribute(MapLocationController.SESSION_METADATA_KEY, imageMetadata);
 
-            redirectAttributes.addFlashAttribute("imageMetadata", imageMetadata);
             redirectAttributes.addFlashAttribute("uploadSuccess", "Bilden laddades upp.");
-            redirectAttributes.addFlashAttribute("showMapButton", true);
+            return "redirect:/map";
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("uploadError", exception.getMessage());
+            return "redirect:/";
         } catch (IOException exception) {
             logger.error("Could not save uploaded image", exception);
             redirectAttributes.addFlashAttribute("uploadError", "Bilden kunde inte sparas. Försök igen.");
+            return "redirect:/";
         }
-        return "redirect:/";
     }
 }
-
