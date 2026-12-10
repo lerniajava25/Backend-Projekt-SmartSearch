@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.example.smartSearch.ImageStorageService;
 import com.example.smartSearch.dto.PhotoLocationDto;
+import com.example.smartSearch.service.MapLocationService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -12,7 +13,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -24,9 +27,13 @@ public class MapLocationController {
     public static final String SESSION_METADATA_KEY = "currentPhotoMetadata";
 
     private final ImageStorageService imageStorageService;
+    private final MapLocationService mapLocationService;
 
-    public MapLocationController(ImageStorageService imageStorageService) {
+    public MapLocationController(
+            ImageStorageService imageStorageService,
+            MapLocationService mapLocationService) {
         this.imageStorageService = imageStorageService;
+        this.mapLocationService = mapLocationService;
     }
 
     @GetMapping
@@ -55,5 +62,23 @@ public class MapLocationController {
         } catch (IOException exception) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    @PostMapping("/update")
+    public String updateLocation(
+            @RequestParam("latitude") double latitude,
+            @RequestParam("longitude") double longitude,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+
+        PhotoLocationDto current = (PhotoLocationDto) session.getAttribute(SESSION_PHOTO_KEY);
+        if (current == null) {
+            return "redirect:/";
+        }
+
+        PhotoLocationDto updated = mapLocationService.updateManualLocation(current, latitude, longitude);
+        session.setAttribute(SESSION_PHOTO_KEY, updated);
+        redirectAttributes.addFlashAttribute("uploadSuccess", "Bildens position på kartan har uppdaterats!");
+        return "redirect:/map";
     }
 }

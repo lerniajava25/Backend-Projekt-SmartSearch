@@ -14,7 +14,7 @@ Användaren kan även se teknisk information om bilden och den hittade platsen. 
 * **Läsa EXIF-metadata från bilder** (kamera, kameramodell, datum, ISO m.m.).
 * **Hämta GPS-koordinater automatiskt** om de finns inbäddade i bilden.
 * **Visa bildens plats på kartan** via **OpenStreetMap** med markör, latitud, longitud samt direktlänk till fullskärmskarta.
-* **Smart Search (Google Gemini API)** – försöka hitta var en bild togs med hjälp av AI om GPS-metadata saknas *(under utveckling)*.
+* **Smart Search (Google Gemini API)** – analyserar bilden med AI för att hitta platsnamn och GPS-koordinater när EXIF-metadata saknas, samt låter användaren själv ange eller justera platsen manuellt på kartan.
 * **Visa information om uppladdade bilder.**
 * **Spara och hantera bilder och deras platsinformation.**
 
@@ -84,3 +84,35 @@ För att testa att kartan automatiskt läser ut GPS-koordinater och placerar ut 
     * Din uppladdade bild visas till vänster.
     * Etiketten **"Plats hämtad från bildens EXIF-metadata"** samt **Latitud** och **Longitud** visas under bilden.
     * OpenStreetMap-kartan till höger visar en **blå markör på exakt rätt plats**.
+---
+
+## Smart Search med AI (Google Gemini API)
+
+Om en uppladdad bild saknar GPS-koordinater i sin EXIF-metadata (t.ex. en skärmdump eller en bild nedladdad från webben) aktiveras AI-platsanalysen automatiskt i bakgrunden:
+
+1. **Konfiguration i `.env`:**
+   Lägg in din Google AI Studio-nyckel i din lokala `.env`-fil (nyckeln checkas inte in i Git):
+   ```properties
+   GEMINI_API_KEY=<din-gemini-api-nyckel>
+   ```
+   *(Applikationen använder Spring AI med modellen `gemini-3.5-flash-lite` som är konfigurerad i `application.properties`).*
+2. **Automatiskt flöde (`SmartSearchService`):**
+    * Hämtar den sparade bildfilen säkert från S3 (`ImageStorageService`).
+    * Skickar bilden till **Google Gemini API** för visuell analys av byggnader, landmärken och omgivning.
+    * Returnerar **platsnamn**, **latitud**, **longitud** samt en kort **motivering** på svenska.
+3. **Manuell platsjustering (`POST /map/update`):**
+    * Om AI:n hittar en plats kan användaren vid behov finjustera koordinaterna manuellt på kartvyn (`/map`).
+    * Om AI:n inte kan avgöra platsen visas ett tydligt meddelande och användaren kan själv skriva in latitud och longitud för att placera ut markören på kartan.
+
+---
+
+## Så testar du Del 2 (AI-sökning och manuell justering)
+
+1. **Testfall 1 – Bild med känt landmärke (AI identifierar platsen):**
+    * Ladda ner en vanlig **`.jpg`**- eller **`.png`**-bild (max **10 MB**) från t.ex. Google Bilder (eller ta en snabb skärmdump med `Win + Shift + S` och spara som `.png`/`.jpg`) som visar en igenkännbar byggnad eller plats (t.ex. *Västerås slott* eller *Eiffeltornet*).
+    * Ladda upp bilden på **`http://localhost:8080`**.
+    * Verifiera på **`/map`** att etiketten **"✨ Plats identifierad med Google Gemini AI"**, platsnamn, AI-motivering, koordinater och markör visas på kartan.
+    * Ändra vid behov koordinaterna i formuläret under kartan och klicka på **Spara och uppdatera karta** för att flytta markören manuellt.
+2. **Testfall 2 – Bild utan geografiska ledtrådar (AI kan inte avgöra platsen):**
+    * Ladda upp en `.jpg`- eller `.png`-bild (max **10 MB**) som saknar tydliga landmärken (t.ex. en närbild på ett djur eller ett föremål).
+    * Verifiera på **`/map`** att varningen **"⚠ Plats kunde inte avgöras automatiskt"** samt AI:ns förklaring visas, och fyll i valfria koordinater (t.ex. Latitud `59.6099`, Longitud `16.5448`) i formuläret för att placera ut markören manuellt.
