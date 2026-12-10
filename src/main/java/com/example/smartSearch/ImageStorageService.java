@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 @Service
@@ -92,6 +93,26 @@ public class ImageStorageService {
         return filename;
     }
 
+    public byte[] loadImageBytes(String filename) throws IOException {
+        if (useS3) {
+            GetObjectRequest request = GetObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(filename)
+                    .build();
+            try (InputStream input = s3Client.getObject(request)) {
+                return input.readAllBytes();
+            } catch (SdkException exception) {
+                throw new IOException("Could not load image from S3", exception);
+            }
+        }
+
+        Path file = storageDirectory.resolve(filename).normalize();
+        if (!file.startsWith(storageDirectory) || !Files.exists(file)) {
+            throw new IOException("Image not found locally");
+        }
+        return Files.readAllBytes(file);
+    }
+
     private void storeInS3(MultipartFile image, String key, String extension) throws IOException {
         String contentType = switch (extension) {
             case "jpg" -> "image/jpeg";
@@ -150,3 +171,4 @@ public class ImageStorageService {
         };
     }
 }
+
