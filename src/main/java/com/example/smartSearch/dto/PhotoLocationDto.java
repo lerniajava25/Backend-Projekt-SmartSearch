@@ -8,6 +8,8 @@ public record PhotoLocationDto(
         @Nullable Double latitude,
         @Nullable Double longitude,
         String source,
+        @Nullable String locationName,
+        @Nullable String aiReasoning,
         String embedMapUrl,
         String externalMapUrl
 ) {
@@ -15,5 +17,6 @@ public record PhotoLocationDto(
         return latitude != null && longitude != null;
     }
 }
+
 
 
