@@ -23,7 +23,7 @@ Användaren kan även se teknisk information om bilden och den hittade platsen. 
 ## Tekniker och verktyg
 
 * **Java 21 & Spring Boot 4.2.x** – backend, REST/MVC-controllers och affärslogik.
-* **Thymeleaf** – server-side webbgränssnitt.
+* **Thymeleaf, HTML/CSS & JavaScript** – server-side webbgränssnitt samt interaktiv klientlogik i webbläsaren.
 * **PostgreSQL (PostGIS dependency)** – databasstöd för geografisk data.
 * **S3-kompatibel objektlagring (Garage)** – säker lagring och hämtning av uppladdade bilder.
 * **Metadata Extractor (`com.drewnoakes`)** – avläsning av bildmetadata och EXIF GPS-koordinater.
