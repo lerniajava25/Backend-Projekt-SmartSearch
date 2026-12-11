@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="sv" xmlns:th="http://www.thymeleaf.org">
 <head>
+
+    <link rel="stylesheet" href="/leaflet/leaflet.css"/>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Smart Search – Bildens plats på kartan</title>
@@ -344,6 +347,8 @@
         }
     </style>
 </head>
+
+
 <body>
 <main>
     <div class="header-row">
@@ -404,7 +409,18 @@
         </section>
 
         <section class="map-panel">
-            <iframe class="map-frame" th:src="${photo.embedMapUrl}" title="Karta över bildens plats"></iframe>
+            <div id="interactiveMap"
+                 style="width: 100%; height: 410px; border-radius: 12px; border: 1px solid #e2e8f0; cursor: crosshair; z-index: 1;"
+                 th:data-has-coords="${photo.hasCoordinates()}"
+                 th:data-lat="${photo.latitude != null ? photo.latitude : 59.6099}"
+                 th:data-lng="${photo.longitude != null ? photo.longitude : 16.5448}"
+                 th:data-is-exif="${photo.source == 'EXIF'}"
+                 th:data-embed-url="${photo.embedMapUrl}">
+            </div>
+            <p th:if="${photo.source != 'EXIF'}" style="margin: 0; font-size: 0.85rem; color: #2457a7; font-weight: 600;">
+                &#128205; Tips: Klicka direkt var som helst på kartan (eller dra markören) för att välja bildens position!
+            </p>
+
 
             <div class="map-footer">
                 <span>Kartdata &copy; OpenStreetMap</span>
@@ -420,14 +436,15 @@
                 <div class="manual-inputs">
                     <label>
                         Latitud
-                        <input type="number" step="any" name="latitude"
+                        <input id="latInput" type="number" step="any" name="latitude"
                                th:value="${photo.latitude}" placeholder="t.ex. 59.6099" required>
                     </label>
                     <label>
                         Longitud
-                        <input type="number" step="any" name="longitude"
+                        <input id="lngInput" type="number" step="any" name="longitude"
                                th:value="${photo.longitude}" placeholder="t.ex. 16.5448" required>
                     </label>
+
                 </div>
                 <button type="submit" class="submit-btn">Spara och uppdatera karta</button>
             </form>
@@ -435,6 +452,7 @@
     </div>
 </main>
 
+<script src="/leaflet/leaflet.js"></script>
 <script>
     function copyCoords() {
         const lat = document.getElementById("latVal").textContent.trim();
@@ -446,6 +464,64 @@
                 btn.textContent = "Kopiera koordinater";
             }, 2000);
         });
+    }
+
+    const mapEl = document.getElementById("interactiveMap");
+    const hasCoords = mapEl.dataset.hasCoords === "true";
+    const initialLat = parseFloat(mapEl.dataset.lat);
+    const initialLng = parseFloat(mapEl.dataset.lng);
+    const isExif = mapEl.dataset.isExif === "true";
+
+    function updateFormInputs(lat, lng) {
+        const latInput = document.getElementById("latInput");
+        const lngInput = document.getElementById("lngInput");
+        if (latInput && lngInput) {
+            latInput.value = Number(lat.toFixed(6));
+            lngInput.value = Number(lng.toFixed(6));
+        }
+    }
+
+    if (typeof L !== "undefined") {
+        const map = L.map("interactiveMap").setView([initialLat, initialLng], hasCoords ? 14 : 6);
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap"
+        }).addTo(map);
+
+        let marker = null;
+
+        function setMarker(lat, lng) {
+            if (marker) {
+                marker.setLatLng([lat, lng]);
+            } else {
+                marker = L.marker([lat, lng], { draggable: !isExif }).addTo(map);
+                if (!isExif) {
+                    marker.on("dragend", function (e) {
+                        const pos = e.target.getLatLng();
+                        updateFormInputs(pos.lat, pos.lng);
+                    });
+                }
+            }
+        }
+
+        if (hasCoords) {
+            setMarker(initialLat, initialLng);
+        }
+
+        if (!isExif) {
+            map.on("click", function (e) {
+                setMarker(e.latlng.lat, e.latlng.lng);
+                updateFormInputs(e.latlng.lat, e.latlng.lng);
+            });
+        }
+    } else {
+        const iframe = document.createElement("iframe");
+        iframe.width = "100%";
+        iframe.height = "100%";
+        iframe.style.border = "0";
+        iframe.src = mapEl.dataset.embedUrl;
+        mapEl.appendChild(iframe);
     }
 </script>
 </body>
