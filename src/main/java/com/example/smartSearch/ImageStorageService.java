@@ -113,6 +113,35 @@ public class ImageStorageService {
         return Files.readAllBytes(file);
     }
 
+    /**
+     * Sparar bildens information (EXIF-metadata och plats) som JSON i samma lagring som bilden
+     * (S3 Garage, eller lokalt vid utvecklingstester), under nyckeln metadata/{filnamn}.json.
+     */
+    public String storeMetadataJson(String filename, byte[] json) throws IOException {
+        String key = "metadata/" + filename + ".json";
+        if (useS3) {
+            PutObjectRequest request = PutObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(key)
+                    .contentType("application/json")
+                    .build();
+            try {
+                s3Client.putObject(request, RequestBody.fromBytes(json));
+            } catch (SdkException exception) {
+                throw new IOException("Could not store image metadata in S3", exception);
+            }
+            return key;
+        }
+
+        Path destination = storageDirectory.resolve(key).normalize();
+        if (!destination.startsWith(storageDirectory)) {
+            throw new IOException("Invalid metadata destination");
+        }
+        Files.createDirectories(destination.getParent());
+        Files.write(destination, json);
+        return key;
+    }
+
     private void storeInS3(MultipartFile image, String key, String extension) throws IOException {
         String contentType = switch (extension) {
             case "jpg" -> "image/jpeg";

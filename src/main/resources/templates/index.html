@@ -91,6 +91,7 @@
         <input id="image" type="file" name="image" accept="image/*" required>
         <button type="submit">Ladda upp</button>
     </form>
+    <p><a href="/map/all" style="color: #2457a7; font-weight: bold;">Visa alla sökta bilder på kartan &rarr;</a></p>
     <p class="message success" role="status" th:if="${uploadSuccess}" th:text="${uploadSuccess}"></p>
     <p class="message error" role="alert" th:if="${uploadError}" th:text="${uploadError}"></p>
     <section th:if="${imageMetadata != null}" aria-live="polite">

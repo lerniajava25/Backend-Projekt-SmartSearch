@@ -57,6 +57,18 @@ public class MapLocationService {
         return createDto(filename, imageUrl, null, null, "MISSING", null, aiPrediction.reasoning());
     }
 
+    /** Bygger kartinformationen från en bild som redan finns sparad i PostgreSQL. */
+    public PhotoLocationDto buildFromStored(
+            String filename,
+            String imageUrl,
+            @Nullable Double latitude,
+            @Nullable Double longitude,
+            String source,
+            @Nullable String locationName,
+            @Nullable String aiReasoning) {
+        return createDto(filename, imageUrl, latitude, longitude, source, locationName, aiReasoning);
+    }
+
     public PhotoLocationDto updateManualLocation(PhotoLocationDto current, double latitude, double longitude) {
         return createDto(
                 current.filename(),

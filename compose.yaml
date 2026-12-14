@@ -1,10 +1,35 @@
 services:
-  mysql:
-    image: 'mysql:latest'
+  postgres:
+    image: 'postgis/postgis:16-3.5'
     environment:
-      - 'MYSQL_DATABASE=mydatabase'
-      - 'MYSQL_PASSWORD=secret'
-      - 'MYSQL_ROOT_PASSWORD=verysecret'
-      - 'MYSQL_USER=myuser'
+      - 'POSTGRES_DB=smartsearch'
+      - 'POSTGRES_USER=smartsearch'
+      - 'POSTGRES_PASSWORD=smartsearch'
     ports:
-      - '3306'
+      - '5432:5432'
+    volumes:
+      - 'postgres-data:/var/lib/postgresql/data'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U smartsearch -d smartsearch']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: 'smartsearch:latest'
+    ports:
+      - '8080:8080'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - 'SMARTSEARCH_DB_URL=jdbc:postgresql://postgres:5432/smartsearch'
+      - 'SMARTSEARCH_DB_USERNAME=smartsearch'
+      - 'SMARTSEARCH_DB_PASSWORD=smartsearch'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

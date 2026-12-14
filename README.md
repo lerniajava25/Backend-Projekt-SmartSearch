@@ -50,6 +50,22 @@ Lokal fillagring kan väljas uttryckligen för utvecklingstester med `SMARTSEARC
 
 ---
 
+## Databas: PostgreSQL med PostGIS
+
+Varje sökt bild sparas i tabellen `searched_images`: filnamn, bild-URL, EXIF-metadata (`jsonb`), källa (`EXIF`, `AI`, `MANUAL` eller `MISSING`), platsnamn och motivering från Gemini AI, latitud/longitud samt platsen som PostGIS-geometri `geometry(Point, 4326)`. När användaren justerar platsen manuellt uppdateras raden.
+
+Starta databasen med Docker Compose:
+
+```powershell
+docker compose up -d postgres
+```
+
+Standardanslutningen är `jdbc:postgresql://localhost:5432/smartsearch` med användare/lösenord `smartsearch`. Den kan ändras med miljövariablerna `SMARTSEARCH_DB_URL`, `SMARTSEARCH_DB_USERNAME` och `SMARTSEARCH_DB_PASSWORD`. PostGIS-tillägget aktiveras automatiskt (`schema.sql`) och tabellen skapas av Hibernate vid start.
+
+**Alla sökta bilder på kartan (`GET /map/all`):** Visar alla sparade bilder med plats som markörer på kartan (färg efter källa). Klicka på en markör för att se bilden, platsnamn, koordinater och EXIF-information. Datan hämtas från `GET /map/api/photos`.
+
+---
+
 ## Visa bildens plats på kartan (OpenStreetMap & Leaflet.js)
 
 När en bild laddas upp kontrollerar applikationen om bildens EXIF-metadata innehåller `GPS-koordinater` och skickar användaren vidare till kartvyn (`GET /map`):

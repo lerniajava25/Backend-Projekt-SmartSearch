@@ -1,12 +1,20 @@
 package com.example.smartSearch.controller;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 import com.example.smartSearch.ImageStorageService;
 import com.example.smartSearch.dto.PhotoLocationDto;
+import com.example.smartSearch.dto.PhotoMarkerDto;
+import com.example.smartSearch.entity.SearchedImageEntity;
+import com.example.smartSearch.service.ExifGpsWriter;
 import com.example.smartSearch.service.MapLocationService;
+import com.example.smartSearch.service.SearchedImageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -23,17 +31,25 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/map")
 public class MapLocationController {
 
+    private static final Logger logger = LoggerFactory.getLogger(MapLocationController.class);
+
     public static final String SESSION_PHOTO_KEY = "currentPhotoLocation";
     public static final String SESSION_METADATA_KEY = "currentPhotoMetadata";
 
     private final ImageStorageService imageStorageService;
     private final MapLocationService mapLocationService;
+    private final SearchedImageService searchedImageService;
+    private final ExifGpsWriter exifGpsWriter;
 
     public MapLocationController(
             ImageStorageService imageStorageService,
-            MapLocationService mapLocationService) {
+            MapLocationService mapLocationService,
+            SearchedImageService searchedImageService,
+            ExifGpsWriter exifGpsWriter) {
         this.imageStorageService = imageStorageService;
         this.mapLocationService = mapLocationService;
+        this.searchedImageService = searchedImageService;
+        this.exifGpsWriter = exifGpsWriter;
     }
 
     @GetMapping
@@ -50,6 +66,18 @@ public class MapLocationController {
         return "photo-map";
     }
 
+    /** Karta med alla sökta bilder som har en plats sparad i databasen. */
+    @GetMapping("/all")
+    public String showAllPhotos() {
+        return "all-photos-map";
+    }
+
+    @GetMapping("/api/photos")
+    @ResponseBody
+    public List<PhotoMarkerDto> getAllPhotos() {
+        return searchedImageService.findAllWithLocation();
+    }
+
     @GetMapping("/image/{filename}")
     @ResponseBody
     public ResponseEntity<byte[]> getImage(@PathVariable String filename) {
@@ -60,6 +88,49 @@ public class MapLocationController {
                     .contentType(mediaType)
                     .body(imageBytes);
         } catch (IOException exception) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    /**
+     * Laddar ner bilden med platsen som användaren har lagt till, inskriven som GPS i bildens EXIF-metadata.
+     */
+    @GetMapping("/download/{filename}")
+    @ResponseBody
+    public ResponseEntity<byte[]> downloadWithLocation(@PathVariable String filename, HttpSession session) {
+        Double latitude = null;
+        Double longitude = null;
+        PhotoLocationDto current = (PhotoLocationDto) session.getAttribute(SESSION_PHOTO_KEY);
+        if (current != null && current.filename().equals(filename) && current.hasCoordinates()) {
+            latitude = current.latitude();
+            longitude = current.longitude();
+        } else {
+            try {
+                SearchedImageEntity stored = searchedImageService.findByFilename(filename).orElse(null);
+                if (stored != null) {
+                    latitude = stored.getLatitude();
+                    longitude = stored.getLongitude();
+                }
+            } catch (RuntimeException exception) {
+                logger.error("Could not load location for {} from the database", filename, exception);
+            }
+        }
+        if (latitude == null || longitude == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        try {
+            byte[] original = imageStorageService.loadImageBytes(filename);
+            String extension = filename.substring(filename.lastIndexOf('.') + 1);
+            ExifGpsWriter.GeotaggedImage geotagged = exifGpsWriter.write(original, extension, latitude, longitude);
+            String baseName = filename.substring(0, filename.lastIndexOf('.'));
+            String downloadName = "smartsearch-" + baseName + "." + geotagged.extension();
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(geotagged.contentType()))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + downloadName + "\"")
+                    .body(geotagged.bytes());
+        } catch (IOException | IllegalArgumentException exception) {
+            logger.error("Could not create download with location for {}", filename, exception);
             return ResponseEntity.notFound().build();
         }
     }
@@ -78,6 +149,11 @@ public class MapLocationController {
 
         PhotoLocationDto updated = mapLocationService.updateManualLocation(current, latitude, longitude);
         session.setAttribute(SESSION_PHOTO_KEY, updated);
+        try {
+            searchedImageService.updateLocation(updated);
+        } catch (RuntimeException exception) {
+            logger.error("Could not update location for {} in the database", updated.filename(), exception);
+        }
         redirectAttributes.addFlashAttribute("uploadSuccess", "Bildens position på kartan har uppdaterats!");
         return "redirect:/map";
     }

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="sv" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Search – Alla sökta bilder på kartan</title>
+    <link rel="stylesheet" href="/leaflet/leaflet.css"/>
+    <style>
+        :root {
+            --primary: #2457a7;
+            --primary-dark: #19427f;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 2rem 1rem;
+            background: linear-gradient(135deg, #eef2f7 0%, #e2e8f0 100%);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 1rem auto;
+            padding: 2.25rem;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+        }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding-bottom: 1.25rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-row h1 {
+            margin: 0;
+            font-size: 1.65rem;
+            color: var(--primary);
+            letter-spacing: -0.02em;
+        }
+
+        .header-row p {
+            margin: 0.25rem 0 0;
+            font-size: 0.92rem;
+            color: var(--text-muted);
+        }
+
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .back-btn:hover {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        #allPhotosMap {
+            width: 100%;
+            height: 560px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            z-index: 1;
+        }
+
+        .status {
+            margin: 0 0 1rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .legend {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-top: 0.85rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .legend span::before {
+            content: "";
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            margin-right: 0.35rem;
+            border-radius: 50%;
+            background: var(--dot);
+        }
+
+        .popup img {
+            display: block;
+            width: 220px;
+            max-height: 150px;
+            object-fit: cover;
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+        }
+
+        .popup strong {
+            display: block;
+            margin-bottom: 0.2rem;
+        }
+
+        .popup .meta {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin: 0.15rem 0;
+        }
+
+        .popup .coords {
+            font-family: "Consolas", "Courier New", monospace;
+            font-size: 0.8rem;
+        }
+
+        @media (max-width: 768px) {
+            main {
+                padding: 1.5rem;
+            }
+            #allPhotosMap {
+                height: 420px;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <div class="header-row">
+        <div>
+            <h1>Alla sökta bilder på kartan</h1>
+            <p>Platser hämtade från EXIF-metadata, Google Gemini AI eller manuell justering</p>
+        </div>
+        <a class="back-btn" href="/">&larr; Ladda upp en ny bild</a>
+    </div>
+
+    <p class="status" id="status">Hämtar sparade bilder…</p>
+    <div id="allPhotosMap"></div>
+
+    <div class="legend">
+        <span style="--dot: #16a34a">EXIF-metadata</span>
+        <span style="--dot: #4f46e5">Google Gemini AI</span>
+        <span style="--dot: #0284c7">Manuellt vald</span>
+    </div>
+</main>
+
+<script src="/leaflet/leaflet.js"></script>
+<script>
+    const SOURCE_INFO = {
+        EXIF: { label: "EXIF-metadata", color: "#16a34a" },
+        AI: { label: "Google Gemini AI", color: "#4f46e5" },
+        MANUAL: { label: "Manuellt vald", color: "#0284c7" }
+    };
+
+    function escapeHtml(value) {
+        const div = document.createElement("div");
+        div.textContent = value == null ? "" : String(value);
+        return div.innerHTML;
+    }
+
+    function buildPopup(photo) {
+        const info = SOURCE_INFO[photo.source] || { label: photo.source, color: "#64748b" };
+        const exif = photo.exifMetadata || {};
+        const camera = [exif["Kamera"], exif["Kameramodell"]].filter(Boolean).join(" ");
+        const taken = exif["Datum då bilden togs"] || exif["Datum"];
+        const searched = photo.searchedAt ? new Date(photo.searchedAt).toLocaleString("sv-SE") : "";
+
+        return '<div class="popup">'
+            + '<img src="' + encodeURI(photo.imageUrl) + '" alt="Sökt bild">'
+            + (photo.locationName ? '<strong>' + escapeHtml(photo.locationName) + '</strong>' : '')
+            + '<div class="meta" style="color:' + info.color + ';font-weight:600">Källa: ' + escapeHtml(info.label) + '</div>'
+            + '<div class="coords">' + photo.latitude.toFixed(6) + ', ' + photo.longitude.toFixed(6) + '</div>'
+            + (camera ? '<div class="meta">Kamera: ' + escapeHtml(camera) + '</div>' : '')
+            + (taken ? '<div class="meta">Tagen: ' + escapeHtml(taken) + '</div>' : '')
+            + (photo.aiReasoning ? '<div class="meta">' + escapeHtml(photo.aiReasoning) + '</div>' : '')
+            + (searched ? '<div class="meta">Sökt: ' + escapeHtml(searched) + '</div>' : '')
+            + '</div>';
+    }
+
+    const statusEl = document.getElementById("status");
+    const map = L.map("allPhotosMap").setView([59.6099, 16.5448], 5);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    fetch("/map/api/photos")
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+            return response.json();
+        })
+        .then(photos => {
+            if (photos.length === 0) {
+                statusEl.textContent = "Inga sökta bilder med plats har sparats ännu.";
+                return;
+            }
+            const bounds = [];
+            photos.forEach(photo => {
+                const info = SOURCE_INFO[photo.source] || { color: "#64748b" };
+                L.circleMarker([photo.latitude, photo.longitude], {
+                    radius: 9,
+                    color: "#ffffff",
+                    weight: 2,
+                    fillColor: info.color,
+                    fillOpacity: 0.95
+                }).addTo(map).bindPopup(buildPopup(photo));
+                bounds.push([photo.latitude, photo.longitude]);
+            });
+            map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+            statusEl.textContent = photos.length === 1
+                ? "1 bild med plats visas på kartan. Klicka på markören för detaljer."
+                : photos.length + " bilder med plats visas på kartan. Klicka på en markör för detaljer.";
+        })
+        .catch(() => {
+            statusEl.textContent = "Kunde inte hämta sparade bilder från databasen.";
+        });
+</script>
+</body>
+</html>
