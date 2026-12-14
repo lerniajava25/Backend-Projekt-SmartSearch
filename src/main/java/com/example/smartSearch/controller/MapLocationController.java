@@ -147,14 +147,41 @@ public class MapLocationController {
             return "redirect:/";
         }
 
-        PhotoLocationDto updated = mapLocationService.updateManualLocation(current, latitude, longitude);
-        session.setAttribute(SESSION_PHOTO_KEY, updated);
+        // Validera innan något ändras: latitud måste ligga inom ±90. Longitud normaliseras till ±180,
+        // eftersom ett klick på en "omlindad" världskarta i Leaflet kan ge t.ex. 190 (= -170).
+        if (!Double.isFinite(latitude) || !Double.isFinite(longitude) || latitude < -90 || latitude > 90) {
+            redirectAttributes.addFlashAttribute("locationError",
+                    "Ogiltiga koordinater. Latituden måste vara mellan -90 och 90.");
+            return "redirect:/map";
+        }
+        double normalizedLongitude = normalizeLongitude(longitude);
+
+        PhotoLocationDto updated = mapLocationService.updateManualLocation(current, latitude, normalizedLongitude);
+        boolean saved;
         try {
-            searchedImageService.updateLocation(updated);
+            saved = searchedImageService.updateLocation(updated);
+            if (!saved) {
+                logger.error("Could not update location for {}: the image is not in the database", updated.filename());
+            }
         } catch (RuntimeException exception) {
+            saved = false;
             logger.error("Could not update location for {} in the database", updated.filename(), exception);
         }
-        redirectAttributes.addFlashAttribute("uploadSuccess", "Bildens position på kartan har uppdaterats!");
+        session.setAttribute(SESSION_PHOTO_KEY, updated);
+        if (saved) {
+            redirectAttributes.addFlashAttribute("uploadSuccess", "Bildens position på kartan har uppdaterats!");
+        } else {
+            redirectAttributes.addFlashAttribute("uploadWarning",
+                    "Positionen visas på kartan, men den kunde inte sparas i databasen.");
+        }
         return "redirect:/map";
+    }
+
+    static double normalizeLongitude(double longitude) {
+        if (longitude >= -180 && longitude <= 180) {
+            return longitude;
+        }
+        double wrapped = ((longitude + 180) % 360 + 360) % 360 - 180;
+        return wrapped == -180 && longitude > 0 ? 180 : wrapped;
     }
 }

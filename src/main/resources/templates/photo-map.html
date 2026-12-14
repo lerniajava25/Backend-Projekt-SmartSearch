@@ -365,6 +365,10 @@
     <p class="upload-banner" role="status" th:if="${uploadSuccess}" th:text="'&#10003; ' + ${uploadSuccess}"></p>
     <p class="upload-banner" role="status" th:if="${alreadyExists}" th:text="'&#8505; ' + ${alreadyExists}"
        style="background: #e0f2fe; color: #075985;"></p>
+    <p class="upload-banner" role="alert" th:if="${uploadWarning}" th:text="'&#9888; ' + ${uploadWarning}"
+       style="background: #fef3c7; color: #92400e;"></p>
+    <p class="upload-banner" role="alert" th:if="${locationError}" th:text="'&#10007; ' + ${locationError}"
+       style="background: #fee2e2; color: #991b1b;"></p>
 
     <div class="grid">
         <section class="photo-panel">
@@ -407,6 +411,11 @@
                    style="display: block; margin-top: 0.5rem; text-align: center; text-decoration: none; background: #2457a7; color: #ffffff; border-color: #2457a7;">
                     &#11015; Ladda ner bilden med plats
                 </a>
+                <p th:if="${photo.source == 'MANUAL' and (#strings.endsWith(#strings.toLowerCase(photo.filename), '.gif') or #strings.endsWith(#strings.toLowerCase(photo.filename), '.bmp'))}"
+                   style="margin: 0.5rem 0 0; font-size: 0.8rem; color: #92400e;">
+                    GIF- och BMP-bilder kan inte lagra platsdata, så bilden laddas ner som JPEG.
+                    En animerad GIF blir en stillbild.
+                </p>
             </div>
 
             <div th:if="${imageMetadata != null and !#maps.isEmpty(imageMetadata)}" class="metadata-card">
@@ -446,7 +455,7 @@
                 <div class="manual-inputs">
                     <label>
                         Latitud
-                        <input id="latInput" type="number" step="any" name="latitude"
+                        <input id="latInput" type="number" step="any" min="-90" max="90" name="latitude"
                                th:value="${photo.latitude}" placeholder="t.ex. 59.6099" required>
                     </label>
                     <label>

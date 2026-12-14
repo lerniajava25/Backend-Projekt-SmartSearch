@@ -27,9 +27,13 @@ services:
       - 'SMARTSEARCH_DB_URL=jdbc:postgresql://postgres:5432/smartsearch'
       - 'SMARTSEARCH_DB_USERNAME=smartsearch'
       - 'SMARTSEARCH_DB_PASSWORD=smartsearch'
+    volumes:
+      # Bilder som sparas lokalt (SMARTSEARCH_UPLOAD_STORAGE=local) överlever att containern byggs om
+      - 'uploads-data:/app/uploads'
     depends_on:
       postgres:
         condition: service_healthy
 
 volumes:
   postgres-data:
+  uploads-data:

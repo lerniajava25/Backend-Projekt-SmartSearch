@@ -73,13 +73,21 @@ public class SearchedImageService {
         return saved;
     }
 
-    /** Uppdaterar den sparade platsen när användaren justerar markören manuellt. */
+    /**
+     * Uppdaterar den sparade platsen när användaren justerar markören manuellt.
+     *
+     * @return {@code false} om bilden inte finns i databasen
+     */
     @Transactional
-    public void updateLocation(PhotoLocationDto photo) {
-        repository.findByFilename(photo.filename()).ifPresent(entity -> {
-            applyLocation(entity, photo);
-            storeMetadataInS3(repository.saveAndFlush(entity));
-        });
+    public boolean updateLocation(PhotoLocationDto photo) {
+        Optional<SearchedImageEntity> stored = repository.findByFilename(photo.filename());
+        if (stored.isEmpty()) {
+            return false;
+        }
+        SearchedImageEntity entity = stored.get();
+        applyLocation(entity, photo);
+        storeMetadataInS3(repository.saveAndFlush(entity));
+        return true;
     }
 
     @Transactional(readOnly = true)

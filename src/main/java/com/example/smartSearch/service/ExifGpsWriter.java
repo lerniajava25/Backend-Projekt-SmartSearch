@@ -146,52 +146,57 @@ public class ExifGpsWriter {
 
     // ---------------------------------------------------------------- PNG
 
+    private record PngChunk(String type, int start, int end) {
+    }
+
     private byte[] writePng(byte[] png, double latitude, double longitude) throws IOException {
         if (png.length < 8 || !Arrays.equals(Arrays.copyOfRange(png, 0, 8), PNG_SIGNATURE)) {
             throw new IOException("Bilden är inte en giltig PNG");
         }
-        ByteArrayOutputStream out = new ByteArrayOutputStream(png.length + 512);
-        out.write(PNG_SIGNATURE);
+
+        // Läs och validera alla chunks först, så att en trasig fil avvisas innan något skrivs
+        List<PngChunk> chunks = new ArrayList<>();
         byte[] existingTiff = null;
-        List<byte[]> chunksBeforeData = new ArrayList<>();
+        int firstDataIndex = -1;
         int pos = 8;
-        int dataStart = -1;
-        while (pos + 12 <= png.length) {
-            int length = ByteBuffer.wrap(png, pos, 4).getInt();
-            String type = new String(png, pos + 4, 4, StandardCharsets.ISO_8859_1);
-            int end = pos + 12 + length;
-            if (length < 0 || end > png.length) {
+        while (pos < png.length) {
+            if (pos + 12 > png.length) {
                 throw new IOException("Ogiltig PNG-struktur");
             }
-            if (type.equals("IDAT")) {
-                dataStart = pos;
+            long length = ByteBuffer.wrap(png, pos, 4).getInt() & 0xFFFFFFFFL;
+            long end = pos + 12L + length;
+            if (length > Integer.MAX_VALUE || end > png.length) {
+                throw new IOException("Ogiltig PNG-struktur");
+            }
+            String type = new String(png, pos + 4, 4, StandardCharsets.ISO_8859_1);
+            if (type.equals("eXIf") && existingTiff == null) {
+                // Behåll befintlig EXIF även om chunket ligger efter bilddatan
+                existingTiff = Arrays.copyOfRange(png, pos + 8, pos + 8 + (int) length);
+            }
+            if (type.equals("IDAT") && firstDataIndex < 0) {
+                firstDataIndex = chunks.size();
+            }
+            chunks.add(new PngChunk(type, pos, (int) end));
+            pos = (int) end;
+            if (type.equals("IEND")) {
                 break;
             }
-            if (type.equals("eXIf")) {
-                existingTiff = Arrays.copyOfRange(png, pos + 8, pos + 8 + length);
-            } else {
-                chunksBeforeData.add(Arrays.copyOfRange(png, pos, end));
-            }
-            pos = end;
         }
-        if (dataStart < 0) {
+        if (firstDataIndex < 0) {
             throw new IOException("PNG saknar bilddata");
         }
+
         byte[] tiff = addGps(existingTiff, latitude, longitude);
-        for (byte[] chunk : chunksBeforeData) {
-            out.write(chunk); // IHDR först, sedan övriga chunks före bilddatan
-        }
-        writePngChunk(out, "eXIf", tiff);
-        // Resten av filen, utom eventuella eXIf-chunks efter bilddatan
-        pos = dataStart;
-        while (pos + 12 <= png.length) {
-            int length = ByteBuffer.wrap(png, pos, 4).getInt();
-            String type = new String(png, pos + 4, 4, StandardCharsets.ISO_8859_1);
-            int end = Math.min(pos + 12 + length, png.length);
-            if (!type.equals("eXIf")) {
-                out.write(png, pos, end - pos);
+        ByteArrayOutputStream out = new ByteArrayOutputStream(png.length + 512);
+        out.write(PNG_SIGNATURE);
+        for (int i = 0; i < chunks.size(); i++) {
+            PngChunk chunk = chunks.get(i);
+            if (i == firstDataIndex) {
+                writePngChunk(out, "eXIf", tiff); // eXIf måste ligga före bilddatan
             }
-            pos = end;
+            if (!chunk.type().equals("eXIf")) {
+                out.write(png, chunk.start(), chunk.end() - chunk.start());
+            }
         }
         return out.toByteArray();
     }
