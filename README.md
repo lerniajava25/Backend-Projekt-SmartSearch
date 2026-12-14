@@ -117,3 +117,80 @@ Om en uppladdad bild saknar GPS-koordinater i sin EXIF-metadata (t.ex. en skärm
    * Ladda upp en `.jpg`- eller `.png`-bild (max **10 MB**) som saknar geografiska ledtrådar (t.ex. en närbild på ett djur, en idrottare eller ett föremål).
    * Verifiera på **`/map`** att varningen **"⚠ Plats kunde inte avgöras automatiskt"** samt AI:ns förklaring visas.
    * **Klicka direkt var som helst på kartan** (eller **dra markören**) och se hur latitud och longitud fylls i automatiskt, klicka sedan på **Spara och uppdatera karta** för att spara platsen.
+  
+---
+
+## Köra med Docker
+
+Projektet kan byggas som en Docker-image och köras tillsammans med databasen via Docker Compose.
+
+| Fil | Innehåll |
+|---|---|
+| `Dockerfile` | Bygger appen med Maven (Java 21) och kör den i en liten Java 21-image som en vanlig användare (inte root) |
+| `.dockerignore` | Håller `.env`, `target/`, `uploads/` och `.idea/` utanför imagen |
+| `compose.yaml` | Tjänsterna `postgres` (PostgreSQL med PostGIS, port 5432) och `app` (Smart Search, port 8080) |
+
+### Förutsättningar
+
+* [Docker Desktop](https://www.docker.com/products/docker-desktop/) är installerat och igång.
+* En `.env`-fil i projektets rotmapp med nycklarna:
+
+```properties
+GEMINI_API_KEY=din-gemini-nyckel
+AWS_ACCESS_KEY_ID=din-s3-access-key
+AWS_SECRET_ACCESS_KEY=din-s3-secret-key
+```
+
+### Bygg och starta allt
+
+Kör från projektets rotmapp (där `compose.yaml` ligger):
+
+```powershell
+docker compose up -d --build
+```
+
+Öppna sedan [http://localhost:8080](http://localhost:8080). Första bygget tar några minuter eftersom Maven laddar ner beroenden; senare byggen går snabbare. Appen startar först när databasen är redo.
+
+I Docker ansluter appen till databasen via tjänstens namn (`jdbc:postgresql://postgres:5432/smartsearch`) i stället för `localhost`.
+
+### Starta bara databasen (och kör appen från IntelliJ eller Maven)
+
+```powershell
+docker compose up -d postgres
+.\mvnw.cmd spring-boot:run
+```
+
+Om både Docker-appen och den lokala appen körs samtidigt krockar de om port 8080. Stoppa då Docker-appen först med `docker compose stop app`.
+
+### Vanliga kommandon
+
+| Vad | Kommando |
+|---|---|
+| Bygg om och starta efter kodändringar | `docker compose up -d --build` |
+| Bygg bara imagen (`smartsearch:latest`) | `docker compose build app` |
+| Visa status | `docker compose ps` |
+| Följ appens loggar | `docker compose logs -f app` |
+| Följ databasens loggar | `docker compose logs -f postgres` |
+| Stoppa allt (data sparas) | `docker compose down` |
+| Stoppa och radera all data | `docker compose down -v` |
+| Öppna SQL-prompt mot databasen | `docker compose exec postgres psql -U smartsearch -d smartsearch` |
+
+### Data och volymer
+
+* `postgres-data` – databasen (sökta bilder, EXIF-metadata och platser). Finns kvar efter `docker compose down`.
+* `uploads-data` – bilder som sparas lokalt när `SMARTSEARCH_UPLOAD_STORAGE=local`. Med standardinställningen (`s3`) sparas bilderna och deras metadata-JSON i S3 Garage.
+
+`docker compose down -v` raderar båda volymerna.
+
+### API-nycklar
+
+`.env` kopieras **aldrig** in i imagen (den står i `.dockerignore`) och checkas inte in i Git (den står i `.gitignore`). Compose skickar nycklarna till containern som miljövariabler först när den startar, så imagen kan pushas till ett register utan att nycklarna följer med. Lägg aldrig till `COPY .env` i `Dockerfile`.
+
+### Felsökning
+
+* **`no such service: postgres`** – terminalen står i fel mapp, eller `compose.yaml` är inte sparad. Kör `docker compose config --services`; den ska visa `postgres` och `app`.
+* **`ERR_CONNECTION_RESET` vid uppladdning** – bilden är större än 10 MB.
+* **Appen startar inte** – kontrollera att `.env` finns och innehåller `GEMINI_API_KEY`, och läs felet med `docker compose logs app`.
+* **Port 5432 eller 8080 är upptagen** – en annan PostgreSQL eller app körs redan på datorn. Stoppa den, eller ändra porten till vänster i `ports` i `compose.yaml` (t.ex. `'8081:8080'`).
+
+---
