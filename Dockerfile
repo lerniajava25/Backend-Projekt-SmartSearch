@@ -20,6 +20,10 @@ RUN java -Djarmode=tools -jar app.war extract --layers --launcher --destination 
 FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/*
+
 RUN useradd --system --create-home smartsearch \
     && mkdir -p /app/uploads \
     && chown smartsearch:smartsearch /app/uploads
