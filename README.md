@@ -22,7 +22,7 @@ Användaren kan även se teknisk information om bilden och den hittade platsen. 
 
 ## Tekniker och verktyg
 
-* **Java 21 & Spring Boot 4.2.x** – backend, REST/MVC-controllers och affärslogik.
+* **Java 25 & Spring Boot 4.2.x** – backend, REST/MVC-controllers och affärslogik.
 * **Thymeleaf, HTML/CSS & JavaScript** – server-side webbgränssnitt samt interaktiv klientlogik i webbläsaren.
 * **PostgreSQL (PostGIS dependency)** – databasstöd för geografisk data.
 * **S3-kompatibel objektlagring (Garage)** – säker lagring och hämtning av uppladdade bilder.
@@ -126,7 +126,7 @@ Projektet kan byggas som en Docker-image och köras tillsammans med databasen vi
 
 | Fil | Innehåll |
 |---|---|
-| `Dockerfile` | Bygger appen med Maven (Java 21) och kör den i en liten Java 21-image som en vanlig användare (inte root) |
+| `Dockerfile` | Bygger appen med Maven (Java 25) och kör den i en liten Java 25-image som en vanlig användare (inte root) |
 | `.dockerignore` | Håller `.env`, `target/`, `uploads/` och `.idea/` utanför imagen |
 | `compose.yaml` | Tjänsterna `postgres` (PostgreSQL med PostGIS, port 5432) och `app` (Smart Search, port 8080) |
 
