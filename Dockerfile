@@ -1,6 +1,6 @@
 
 # ---- Steg 1: dependencies – hämta Maven-beroenden (cachas tills pom.xml ändras) ----
-FROM maven:3.9-eclipse-temurin-21 AS dependencies
+FROM maven:3.9-eclipse-temurin-25-noble AS dependencies
 WORKDIR /build
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline || true
