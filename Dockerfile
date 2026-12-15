@@ -3,12 +3,14 @@
 FROM maven:3.9-eclipse-temurin-25-noble AS dependencies
 WORKDIR /build
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline || true
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -q dependency:go-offline
 
 # ---- Steg 2: build – kompilera källkoden och bygg WAR-filen ----
 FROM dependencies AS build
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -q package -DskipTests
 
 # ---- Steg 3: extract – dela upp WAR-filen i Spring Boots lager ----
 FROM eclipse-temurin:25-jre AS extract
@@ -20,11 +22,11 @@ RUN java -Djarmode=tools -jar app.war extract --layers --launcher --destination 
 FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl && \
-    rm -rf /var/lib/apt/lists/*
-
-RUN useradd --system --create-home smartsearch \
+# Systempaket och användare ändras sällan, så de ligger före applagren och återanvänds från cachen
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --create-home smartsearch \
     && mkdir -p /app/uploads \
     && chown smartsearch:smartsearch /app/uploads
 
