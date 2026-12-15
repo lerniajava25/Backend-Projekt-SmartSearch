@@ -1,24 +1,35 @@
-# ---- Steg 1: bygg applikationen med Maven ----
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /build
 
-# Hämta beroenden först så att de cachas mellan byggen
+# ---- Steg 1: dependencies – hämta Maven-beroenden (cachas tills pom.xml ändras) ----
+FROM maven:3.9-eclipse-temurin-25-noble AS dependencies
+WORKDIR /build
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline || true
 
+# ---- Steg 2: build – kompilera källkoden och bygg WAR-filen ----
+FROM dependencies AS build
 COPY src ./src
 RUN mvn -B -q package -DskipTests
 
-# ---- Steg 2: kör applikationen ----
-FROM eclipse-temurin:21-jre
+# ---- Steg 3: extract – dela upp WAR-filen i Spring Boots lager ----
+FROM eclipse-temurin:25-jre AS extract
+WORKDIR /extract
+COPY --from=build /build/target/*.war app.war
+RUN java -Djarmode=tools -jar app.war extract --layers --launcher --destination layers
+
+# ---- Steg 4: runtime – den färdiga imagen, ett Docker-lager per Spring Boot-lager ----
+FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
 RUN useradd --system --create-home smartsearch \
     && mkdir -p /app/uploads \
-    && chown -R smartsearch:smartsearch /app
+    && chown smartsearch:smartsearch /app/uploads
 
-COPY --from=build --chown=smartsearch:smartsearch /build/target/*.war /app/app.war
+# Från minst till mest ändrat: lager som ändras sällan hamnar först och återanvänds från cachen
+COPY --from=extract /extract/layers/dependencies/ ./
+COPY --from=extract /extract/layers/spring-boot-loader/ ./
+COPY --from=extract /extract/layers/snapshot-dependencies/ ./
+COPY --from=extract /extract/layers/application/ ./
 
 USER smartsearch
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.war"]
+ENTRYPOINT ["java", "org.springframework.boot.loader.launch.WarLauncher"]
