@@ -11,13 +11,13 @@ COPY src ./src
 RUN mvn -B -q package -DskipTests
 
 # ---- Steg 3: extract – dela upp WAR-filen i Spring Boots lager ----
-FROM eclipse-temurin:21-jre AS extract
+FROM eclipse-temurin:25-jre AS extract
 WORKDIR /extract
 COPY --from=build /build/target/*.war app.war
 RUN java -Djarmode=tools -jar app.war extract --layers --launcher --destination layers
 
 # ---- Steg 4: runtime – den färdiga imagen, ett Docker-lager per Spring Boot-lager ----
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
 RUN useradd --system --create-home smartsearch \
