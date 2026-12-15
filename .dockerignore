@@ -1,0 +1,9 @@
+target/
+uploads/
+.idea/
+.vscode/
+*.iml
+.git/
+.env
+Dockerfile
+compose.yaml
